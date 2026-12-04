@@ -1,4 +1,4 @@
-# BOATRACE 締切前データの自動収集（GitHub Actions 用）  中継対応版 11/26
+# BOATRACE 締切前データの自動収集（GitHub Actions 用）  中継対応版 12/4
 # 締切10/3/1分前の3連単オッズ（O10/O3/O1）と締切3分前の直前情報（B3）を data/日付/ に保存する
 import requests, re, gzip, time, sys, json, subprocess, datetime as dt
 from pathlib import Path
@@ -163,10 +163,10 @@ if mode == 'test':
     sys.exit(0)
 
 m0 = now_min()
-slot = next((s for s in SLOTS if m0 < s[1] - 20), None)
-if slot is None:
+if m0 >= 24 * 60 - 20:
     log('この時間帯は対象外')
     sys.exit(0)
+slot = (int(m0), int(min(m0 + 340, 24 * 60)))                 # GitHubの定時実行が数時間遅れることがあるので、始まった時刻から約5時間40分を受け持つ
 sch = [x for x in schedule(hd) if slot[0] <= x[2] < slot[1]]
 out = Path('data') / hd
 out.mkdir(parents=True, exist_ok=True)
@@ -183,6 +183,9 @@ while now_min() < min(slot[1] + 2, 24 * 60 - 0.5):
         for tag, m, page in JOBS:
             key = rc + tag
             if key in done or not (m - 1.5 < left <= m):
+                continue
+            if any(out.glob('%s_%s_*.html.gz' % (rc, tag))):        # 先に別の実行が取っていれば取らない
+                done.add(key)
                 continue
             done.add(key)
             res = get(BASE + '%s?rno=%d&jcd=%s&hd=%s' % (page, r, j, hd))
